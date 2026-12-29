@@ -1,24 +1,30 @@
 # docker-compose.prod.yml
 # Production configuration for DENFiT E-Commerce
-# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Usage: docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml up -d
+
+x-runtime-file: &runtime-file
+  env_file: !override
+    - ${DENFIT_RUNTIME_ENV_FILE:-.env.production}
 
 services:
   mongo:
-    ports: [] # Do not expose database port to public host in production
+    ports: !reset []
     restart: always
 
   redis:
-    ports: [] # Internal network only
+    ports: !reset []
     restart: always
 
   backend:
-    volumes: [] # Do not mount host development files into production container
+    <<: *runtime-file
+    ports: !reset []
+    volumes: !override
+      - uploads_data:/usr/src/app/uploads
     command: npm start
-    environment:
+    environment: !override
       NODE_ENV: production
+      PORT: '3002'
       ALLOW_DEV_BACKDOORS: "false"
-      MONGODB_URI: ${MONGODB_URI:-mongodb://mongo:27017/denfit-ecommerce?replicaSet=rs0}
-      REDIS_URL: redis://redis:6379
     restart: always
     deploy:
       resources:
@@ -30,12 +36,11 @@ services:
           memory: 256M
 
   email-worker:
-    volumes: [] # No host source mount in production
+    <<: *runtime-file
+    volumes: !reset []
     command: npm run worker
-    environment:
+    environment: !override
       NODE_ENV: production
-      MONGODB_URI: ${MONGODB_URI:-mongodb://mongo:27017/denfit-ecommerce?replicaSet=rs0}
-      REDIS_URL: redis://redis:6379
     restart: always
     deploy:
       resources:
@@ -44,12 +49,11 @@ services:
           memory: 512M
 
   notification-worker:
-    volumes: [] # No host source mount in production
+    <<: *runtime-file
+    volumes: !reset []
     command: npm run worker:notifications
-    environment:
+    environment: !override
       NODE_ENV: production
-      MONGODB_URI: ${MONGODB_URI:-mongodb://mongo:27017/denfit-ecommerce?replicaSet=rs0}
-      REDIS_URL: redis://redis:6379
     restart: always
     deploy:
       resources:
@@ -58,7 +62,7 @@ services:
           memory: 512M
 
   frontend:
-    ports:
+    ports: !override
       - "80:80"
     restart: always
     deploy:
@@ -66,3 +70,6 @@ services:
         limits:
           cpus: '0.5'
           memory: 256M
+
+volumes:
+  uploads_data:
