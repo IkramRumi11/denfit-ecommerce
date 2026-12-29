@@ -147,13 +147,17 @@ npm run dev
 
 ## 🐳 Production Deployment
 
-The production stack is containerized using Docker Compose with internal network isolation (`denfit-net`) and memory/CPU limits.
+The production stack uses Docker Compose 2.24.4 or newer. The storefront publishes port 80. The API, MongoDB and Redis are reachable on the internal Compose network.
 
 ### 1. Setup Production Secrets
-On your production host, configure `backend/.env`:
+On your production host, copy and populate the production runtime file.
 ```bash
-cp backend/.env.example backend/.env
+cp .env.production.example .env.production
 ```
+Set `MONGODB_URI` and `REDIS_URL` in this file. To use the bundled services, set `MONGODB_URI=mongodb://mongo:27017/denfit-ecommerce?replicaSet=rs0` and `REDIS_URL=redis://redis:6379`. For a custom path, set `DENFIT_RUNTIME_ENV_FILE` and pass the same path to Compose.
+
+Existing deployments that stored uploads in `backend/uploads` should back them up and copy them to the new `uploads_data` volume before switching.
+
 Generate high-entropy random keys:
 ```bash
 node -e "console.log('JWT_SECRET=' + require('crypto').randomBytes(64).toString('hex')); console.log('JWT_REFRESH_SECRET=' + require('crypto').randomBytes(64).toString('hex'));"
@@ -172,14 +176,14 @@ chmod +x scripts/deploy-production.sh
 ### 3. Manual Container Launch
 ```bash
 # Build and run containers
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 
 # Verify container health
-docker compose ps
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml ps
 
 # Seed initial admin account and catalog presets (one-time)
-docker compose exec backend npm run seed-admin
-docker compose exec backend npm run seed:all
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml exec backend npm run seed-admin
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml exec backend npm run seed:all
 ```
 
 ---

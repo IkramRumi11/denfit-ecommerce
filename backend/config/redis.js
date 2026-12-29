@@ -37,17 +37,6 @@ const resolveRedisUrl = () => {
 // In Docker Compose, the Redis service name is `redis`.
 // Explicit REDIS_URL takes precedence in all environments.
 const REDIS_URL = resolveRedisUrl();
-console.log('[SENTINEL] backend redis config initializing');
-console.log('[DEBUG] backend process:', {
-  cwd: process.cwd(),
-  nodeEnv: process.env.NODE_ENV,
-  REDIS_URL: process.env.REDIS_URL,
-  REDIS: process.env.REDIS,
-  REDIS_HOST: process.env.REDIS_HOST,
-  DOCKER: process.env.DOCKER,
-  IS_DOCKER: process.env.IS_DOCKER,
-});
-console.log('[DEBUG] backend resolved REDIS_URL:', REDIS_URL);
 
 const buildConnectionOptions = () => {
   try {
@@ -88,17 +77,9 @@ const buildConnectionOptions = () => {
       options.tls = {};
     }
 
-    console.log('[DEBUG] backend Redis connection options:', {
-      url: options.url,
-      host: options.host,
-      port: options.port,
-      db: options.db,
-      tls: Boolean(options.tls),
-    });
-
     return options;
-  } catch (err) {
-    console.warn('[REDIS] Failed to parse REDIS_URL, falling back to redis host:', err?.message || err);
+  } catch {
+    console.warn('[REDIS] Invalid connection settings. Falling back to the default Redis host.');
     return {
       url: 'redis://redis:6379',
       host: 'redis',

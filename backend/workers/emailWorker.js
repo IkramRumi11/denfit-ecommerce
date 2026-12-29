@@ -2,31 +2,17 @@
 import { Worker } from 'bullmq';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
-import dns from 'dns';
 
 import { newCorrelationId } from '../utils/correlation.js';
-import { redisUrl, connection as redisConnectionOptions } from '../config/redis.js';
+import { connection as redisConnectionOptions } from '../config/redis.js';
 
 // Load .env only if variables are not already set (e.g., by Docker environment)
 dotenv.config({ override: false });
-
-console.log('[SENTINEL] emailWorker running updated code');
-console.log('[DEBUG] emailWorker process.cwd():', process.cwd());
-console.log('[DEBUG] emailWorker env REDIS_URL:', process.env.REDIS_URL);
-console.log('[DEBUG] emailWorker using redisUrl:', redisUrl);
-console.log('[DEBUG] emailWorker redisConnectionOptions:', redisConnectionOptions);
-
-dns.promises.lookup('redis').then((result) => {
-  console.log('[DEBUG] emailWorker DNS lookup redis:', result);
-}).catch((err) => {
-  console.warn('[DEBUG] emailWorker DNS lookup redis failed:', err?.message || err);
-});
 
 const emailWorkerRedisConnectionOptions = {
   ...redisConnectionOptions,
   maxRetriesPerRequest: null,
 };
-console.log('[DEBUG] emailWorker redisConnection options:', emailWorkerRedisConnectionOptions);
 
 // Ensure mongoose connects (worker may need DB access to fetch order/user details)
 // In Docker: MONGODB_URI is provided by docker-compose.yml environment section
@@ -36,13 +22,7 @@ const MONGO_URL = process.env.MONGODB_URI || process.env.MONGO_URL;
 // CRITICAL: Fail fast if MongoDB URL is not configured instead of silently
 // falling back to 127.0.0.1 (which would cause ECONNREFUSED in Docker)
 if (!MONGO_URL) {
-  throw new Error(
-    '[EMAIL WORKER ERROR] MONGODB_URI is not set.\n' +
-    '  In Docker: Verify docker-compose.yml sets "MONGODB_URI" in email-worker environment section.\n' +
-    '             Check that docker-compose.override.yml uses mapping syntax (key: value), not list syntax.\n' +
-    '  In local dev: Verify backend/.env has "MONGODB_URI=mongodb://localhost:27017/denfit-ecommerce".\n' +
-    '  Current env: MONGODB_URI=' + (process.env.MONGODB_URI || 'undefined') + ', MONGO_URL=' + (process.env.MONGO_URL || 'undefined')
-  );
+  throw new Error('[EMAIL WORKER ERROR] Set MONGODB_URI in the worker runtime environment.');
 }
 
 (async () => {

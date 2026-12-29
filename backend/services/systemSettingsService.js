@@ -10,8 +10,6 @@ let pub = null;
 const tryConnectRedis = async () => {
   if (pub) return pub;
   try {
-    console.log('[DEBUG] systemSettingsService process.env.REDIS_URL:', process.env.REDIS_URL);
-    console.log('[DEBUG] systemSettingsService using redisUrl:', redisUrl);
     pub = createClient({ url: redisUrl });
     pub.on('error', (e) => console.warn('systemSettingsService redis error', e?.message || e));
     await pub.connect();
@@ -45,7 +43,6 @@ export const offChange = (fn) => emitter.off('change', fn);
 // If Redis is available, subscribe and re-emit messages from other instances
 (async () => {
   try {
-    console.log('[DEBUG] systemSettingsService creating sub client with redisUrl:', redisUrl);
     const sub = createClient({ url: redisUrl });
     sub.on('error', () => {});
     await sub.connect();

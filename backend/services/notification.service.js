@@ -9,8 +9,6 @@ let redisClient;
 const tryInitRedis = async () => {
   if (redisClient) return redisClient;
   try {
-    console.log('[DEBUG] notification.service process.env.REDIS_URL:', process.env.REDIS_URL);
-    console.log('[DEBUG] notification.service using redisUrl:', redisUrl);
     redisClient = createClient({ url: redisUrl });
     redisClient.on('error', (e) => console.warn('notification.service redis error', e?.message || e));
     await redisClient.connect();

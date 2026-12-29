@@ -1,77 +1,36 @@
 #!/bin/bash
 set -e
 
-# ==============================================================================
-# DENFiT Production Deployment & Verification Script
-# Run this script on your production host after configuring backend/.env
-# ==============================================================================
+# Run from the repository root after configuring .env.production.
+runtime_env=${DENFIT_RUNTIME_ENV_FILE:-.env.production}
+if [ ! -f "$runtime_env" ]; then
+  echo "Set up .env.production from .env.production.example before deploying." >&2
+  exit 1
+fi
+runtime_env="$(cd -- "$(dirname -- "$runtime_env")" && pwd -P)/$(basename -- "$runtime_env")"
+export DENFIT_RUNTIME_ENV_FILE="$runtime_env"
+compose=(docker compose --env-file "$runtime_env" -f docker-compose.yml -f docker-compose.prod.yml)
 
-echo "===================================================================="
-echo "🚀 DENFiT Production Deployment & Verification"
-echo "===================================================================="
-
-# 1. Check if backend/.env exists
-if [ ! -f "backend/.env" ]; then
-  echo "❌ Error: backend/.env not found!"
-  echo "👉 Please copy backend/.env.example to backend/.env and populate secrets."
+if grep -Eq 'CHANGE_ME|^[A-Za-z0-9_]+=your-|^JWT_SECRET=replace_with_' "$runtime_env"; then
+  echo "Replace the placeholders in the production environment file." >&2
   exit 1
 fi
 
-# 2. Check for placeholder secrets
-if grep -q "CHANGE_ME" backend/.env; then
-  echo "⚠️ Warning: Found 'CHANGE_ME' placeholders in backend/.env."
-  echo "👉 Please ensure all production secrets (JWT, SMTP, Cloudinary) are configured."
+echo "Validating the production Compose configuration."
+"${compose[@]}" config --quiet
+
+echo "Building and starting the production services."
+"${compose[@]}" up -d --build --wait --wait-timeout 120
+"${compose[@]}" ps
+
+if ! curl --fail --silent --show-error --max-time 10 http://localhost/api/v1/health >/dev/null; then
+  echo "The storefront proxy did not reach a healthy API." >&2
+  "${compose[@]}" logs backend --tail=30
+  exit 1
 fi
+echo "The storefront proxy reached the API."
 
-# 3. Validate Docker Compose configuration
-echo ""
-echo "📦 Step 1: Validating Docker Compose configuration..."
-docker compose -f docker-compose.yml -f docker-compose.prod.yml config > /dev/null
-echo "✅ Docker Compose configuration is valid."
+"${compose[@]}" exec -T mongo mongosh --eval 'if (!db.hello().isWritablePrimary) quit(1)' --quiet
+"${compose[@]}" logs --tail=10 email-worker notification-worker
 
-# 4. Build and start the container stack
-echo ""
-echo "🏗️ Step 2: Building and launching containers..."
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
-
-# 5. Wait for containers and healthchecks
-echo ""
-echo "⏳ Step 3: Waiting 30 seconds for services and replica-set initialization..."
-sleep 30
-
-# 6. Verify container statuses
-echo ""
-echo "🔍 Step 4: Checking container health statuses..."
-docker compose ps
-
-# 7. Check Nginx to Backend API routing
-echo ""
-echo "🌐 Step 5: Testing Nginx → Backend API routing..."
-HEALTH_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost/api/v1/health || true)
-if [ "$HEALTH_STATUS" = "200" ]; then
-  echo "✅ Nginx reverse proxy to Backend API is working (HTTP 200 OK)."
-else
-  echo "⚠️ Health check returned HTTP $HEALTH_STATUS. Please inspect backend logs:"
-  docker compose logs backend --tail=30
-fi
-
-# 8. Check MongoDB Replica Set status
-echo ""
-echo "🗄️ Step 6: Checking MongoDB replica set status..."
-docker compose exec mongo mongosh --eval "rs.status().ok" --quiet || echo "⚠️ Check mongo-init logs if rs.status is not ok."
-
-# 9. Check Background Workers
-echo ""
-echo "⚙️ Step 7: Checking background worker logs..."
-echo "--- Email Worker ---"
-docker compose logs email-worker --tail=10
-echo "--- Notification Worker ---"
-docker compose logs notification-worker --tail=10
-
-echo ""
-echo "===================================================================="
-echo "🎉 Deployment sequence complete. Next steps:"
-echo "1. Seed database: docker compose exec backend npm run seed-admin"
-echo "2. Seed categories/filters: docker compose exec backend npm run seed:all"
-echo "3. Configure SSL/TLS reverse proxy (Certbot / Let's Encrypt / Cloudflare)"
-echo "===================================================================="
+echo "Verify the target TLS ingress and release checks before routing public traffic."

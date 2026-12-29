@@ -2,33 +2,19 @@
 import { Worker } from 'bullmq';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
-import dns from 'dns';
 
 import Notification from '../models/Notification.js';
 import notificationService from '../services/notification.service.js';
 import { emitToUser } from '../sockets/index.js';
-import { redisUrl, connection as redisConnectionOptions } from '../config/redis.js';
+import { connection as redisConnectionOptions } from '../config/redis.js';
 
 // Load .env only if variables are not already set (e.g., by Docker environment)
 dotenv.config({ override: false });
-
-console.log('[SENTINEL] notificationWorker running updated code');
-console.log('[DEBUG] notificationWorker process.cwd():', process.cwd());
-console.log('[DEBUG] notificationWorker env REDIS_URL:', process.env.REDIS_URL);
-console.log('[DEBUG] notificationWorker using redisUrl:', redisUrl);
-console.log('[DEBUG] notificationWorker redisConnectionOptions:', redisConnectionOptions);
-
-dns.promises.lookup('redis').then((result) => {
-  console.log('[DEBUG] notificationWorker DNS lookup redis:', result);
-}).catch((err) => {
-  console.warn('[DEBUG] notificationWorker DNS lookup redis failed:', err?.message || err);
-});
 
 const notificationWorkerRedisConnectionOptions = {
   ...redisConnectionOptions,
   maxRetriesPerRequest: null,
 };
-console.log('[DEBUG] notificationWorker redisConnection options:', notificationWorkerRedisConnectionOptions);
 
 const MONGO_URL = process.env.MONGODB_URI || process.env.MONGO_URL;
 
