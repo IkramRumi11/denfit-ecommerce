@@ -12,7 +12,6 @@ export const checkHealth = async (req, res) => {
   }
 
   try {
-    console.log('[DEBUG] debugController using redisUrl:', redisUrl);
     const client = createClient({ url: redisUrl });
     await client.connect();
     try {

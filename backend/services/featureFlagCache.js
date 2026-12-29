@@ -2,7 +2,6 @@ import { createClient } from 'redis';
 
 import { redisUrl } from '../config/redis.js';
 
-console.log('[DEBUG] featureFlagCache using redisUrl:', redisUrl);
 const client = createClient({ url: redisUrl });
 client.on('error', (err) => console.error('Redis client error', err));
 let _connected = false;
